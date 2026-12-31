@@ -1,6 +1,6 @@
 {
   "name": "team-balancer",
-  "version": "0.10.4",
+  "version": "0.10.6",
   "releaseDate": "2026-12-31",
   "scripts": {
     "ng": "ng",

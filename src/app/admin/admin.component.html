@@ -57,7 +57,8 @@
            [max]="12"
            step="1" />
     <p class="settings-hint">
-      Controls how many recent matches are kept in the recent match list and in each player's recent match history.
+      Controls how many recent matches are kept in the <code>/recent</code> match list and in each player's recent match history
+      (does not affect the <code>/games</code> events list).
       Allowed range: {{ recentMatchesRangeText }}. Default: 8.
     </p>
     @if (recentMatchesValidationMessage()) {

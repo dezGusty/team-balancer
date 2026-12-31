@@ -19,7 +19,7 @@ import { SettingsService } from 'src/app/shared/settings.service';
 })
 export class GameEventsService implements OnDestroy {
 
-  public readonly RECENT_MATCHES_LIMIT = 6;
+  public readonly RECENT_MATCHES_LIMIT = 10;
 
   public readonly players$ = this.playersService.players$;
 

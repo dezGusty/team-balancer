@@ -1,19 +1,21 @@
 <div class="history-area">
-  <div class="history-top-outline g-row">
-    <button class="gus-border gus-hoverable" type="button" (click)="onAddGameClicked();">Add ➕</button>
-    @for (matchData of this.gameEventTitlesSig(); track $index) {
-    <div (click)="onMatchEntryClicked(matchData)"
-      class="gus-button-narrow gus-border player-card-grad date-as-calendar vert-calendar gus-hoverable"
-      [class.gus-button-active]="matchData == this.selectedMatch()" [class.gray-calendar]="!isDateActive(matchData)">
-      <span class="year">{{matchData.year}}</span>
-      <span class="month">{{matchData.month}}</span>
-      <span class="day">{{matchData.day}}</span>
-      <span class="suffix">{{matchData.suffix}}</span>
+  <div class="history-top-outline history-top-bar">
+    <button class="gus-border gus-hoverable top-anchor-btn" type="button" (click)="onAddGameClicked();">Add ➕</button>
+    <div class="events-scroll-strip" #eventsScrollStrip>
+      @for (matchData of this.gameEventTitlesSig(); track $index) {
+      <div (click)="onMatchEntryClicked(matchData)"
+        class="gus-button-narrow gus-border player-card-grad date-as-calendar vert-calendar gus-hoverable event-item"
+        [class.gus-button-active]="matchData == this.selectedMatch()" [class.gray-calendar]="!isDateActive(matchData)">
+        <span class="year">{{matchData.year}}</span>
+        <span class="month">{{matchData.month}}</span>
+        <span class="day">{{matchData.day}}</span>
+        <span class="suffix">{{matchData.suffix}}</span>
+      </div>
+      } @empty {
+      <div class="no-recent-matches">No recent matches.</div>
+      }
     </div>
-    } @empty {
-    <div>No recent matches.</div>
-    }
-    <button class="gus-border gus-hoverable" type="button" (click)="onViewSummaryClicked();">View 👁️</button>
+    <button class="gus-border gus-hoverable top-anchor-btn" type="button" (click)="onViewSummaryClicked();">View 👁️</button>
   </div>
   <div class="history-bot-outline">
 

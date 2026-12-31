@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, effect, ModelSignal } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ElementRef, inject, signal, computed, effect, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatchDateTitle, toDate } from './match-date-title';
 import { RouterModule } from '@angular/router';
@@ -32,6 +32,8 @@ export class GameEventsComponent {
   private gameEventsService: GameEventsService = inject(GameEventsService);
   private settingsService: SettingsService = inject(SettingsService);
 
+  private readonly eventsScrollStrip = viewChild<ElementRef<HTMLElement>>('eventsScrollStrip');
+
   addEvent = signal<Action<CreateGameRequest>>({} as Action<CreateGameRequest>);
 
   gameEventTitlesSig = this.gameEventsService.recentGameTitlesSig;
@@ -40,6 +42,24 @@ export class GameEventsComponent {
   public selectedMatch = this.gameEventsService.selectedMatchSig;
 
   public selectedMatchContent = this.gameEventsService.selectedMatchContent;
+
+  private readonly scrollEventsToEndEffect = effect(() => {
+    const titles = this.gameEventTitlesSig();
+    const stripRef = this.eventsScrollStrip();
+    if (!stripRef || titles.length === 0) {
+      return;
+    }
+
+    const scrollToEnd = () => {
+      const el = stripRef.nativeElement;
+      el.scrollLeft = el.scrollWidth;
+    };
+
+    scrollToEnd();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(scrollToEnd);
+    }
+  });
 
   onAddGameClicked() {
     this.addEvent.set({ action: FormAction.Add } as Action<CreateGameRequest>);

@@ -29,3 +29,48 @@ input {
   color: white;
 }
 
+.history-top-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.25em;
+  width: 100%;
+}
+
+.top-anchor-btn {
+  flex: 0 0 auto;
+  width: 2.8em;
+}
+
+.events-scroll-strip {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0.25em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+}
+
+.event-item {
+  flex: 0 0 auto;
+}
+
+.no-recent-matches {
+  display: flex;
+  align-items: center;
+  padding: 0 0.5em;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .events-scroll-strip {
+    flex: 1 1 auto;
+  }
+}
+
