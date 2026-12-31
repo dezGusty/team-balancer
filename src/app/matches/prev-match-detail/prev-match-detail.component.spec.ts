@@ -117,6 +117,9 @@ describe('PrevMatchDetailComponent – Send e-mail', () => {
     component.matchStatus.set(MatchStatus.Valid);
     expect(component.canSendTeamsEmail(new Date(2026, 11, 22))).toBeFalse();
 
+    component.matchStatus.set(MatchStatus.Balanced);
+    expect(component.canSendTeamsEmail(new Date(2026, 11, 22))).toBeFalse();
+
     component.matchStatus.set(MatchStatus.Unbalanced);
     expect(component.canSendTeamsEmail(new Date(2026, 11, 22))).toBeFalse();
 

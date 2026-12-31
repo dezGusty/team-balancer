@@ -13,6 +13,7 @@ import { PlayerRatingSnapshot } from './player-rating-snapshot.model';
 import { SettingsService } from './settings.service';
 import { LoadingFlagService } from '../utils/loading-flag.service';
 import { NotificationService } from '../utils/notification/notification.service';
+import { MatchStatus } from '../matchesnew/match-status';
 
 /**
  * Stores and retrieves player related information.
@@ -542,6 +543,13 @@ export class PlayersService implements OnDestroy {
         return history;
     }
 
+    private getRatingChangeMultiplierForStatus(status?: MatchStatus): number {
+        if (status === MatchStatus.Balanced) {
+            return RatingSystemSettings.GetBalancedMatchRatingMultiplier();
+        }
+        return 1;
+    }
+
     /**
      * Updates an individual player according to the result of a game.
      * @param player The player to update
@@ -560,6 +568,7 @@ export class PlayersService implements OnDestroy {
             takeInitialRatingsIntoAccount: boolean,
             winnersRatingsTotal: number,
             losersRatingsTotal: number,
+            ratingChangeMultiplier: number,
         }
     ): Player {
         const playerCpy: Player = { ...player };
@@ -606,6 +615,7 @@ export class PlayersService implements OnDestroy {
             }
         }
 
+        diffToApply = diffToApply * matchRatingsCfg.ratingChangeMultiplier;
         playerCpy.rating = playerCpy.rating + diffToApply;
         return playerCpy;
     }
@@ -649,6 +659,7 @@ export class PlayersService implements OnDestroy {
             takeInitialRatingsIntoAccount: true,
             winnersRatingsTotal: winnersRatingsTotal,
             losersRatingsTotal: losersRatingsTotal,
+            ratingChangeMultiplier: this.getRatingChangeMultiplierForStatus(game.status),
         };
 
         return playersCpy.map(player => this.getPlayerWithUpdatedRatingForGame(player, winners, losers, difference, matchRatingsCfg));
@@ -690,6 +701,7 @@ export class PlayersService implements OnDestroy {
             takeInitialRatingsIntoAccount: useDiff,
             winnersRatingsTotal: winnersRatingsTotal,
             losersRatingsTotal: losersRatingsTotal,
+            ratingChangeMultiplier: this.getRatingChangeMultiplierForStatus(game.status),
         };
 
         return playersCpy.map(player => this.getPlayerWithUpdatedRatingForGame(player, winners, losers, difference, matchRatingsCfg));

@@ -54,10 +54,12 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
   canSelectStatus = signal<boolean>(false);
 
   matchStatus = signal<MatchStatus>(MatchStatus.Unknown);
+  public matchStatusObs$ = toObservable(this.matchStatus);
   readonly MatchStatus = MatchStatus;
   readonly matchStatusOptions: { value: MatchStatus; label: string; icon: string }[] = [
     { value: MatchStatus.Unknown,    label: 'Unknown',         icon: '❓' },
     { value: MatchStatus.Valid,      label: 'Result valid',    icon: '✅' },
+    { value: MatchStatus.Balanced,   label: 'Very balanced',   icon: '⚖️' },
     { value: MatchStatus.Unbalanced, label: 'Very unbalanced', icon: '⚠️' },
     { value: MatchStatus.NotPlayed,  label: 'Not played',      icon: '🚫' },
   ];
@@ -75,10 +77,11 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
   public selectedCustomGame$ = combineLatest([
     this.customGameState$.pipe(filter((game): game is CustomPrevGame => game !== undefined)),
     this.team1ScoreObs$,
-    this.team2ScoreObs$
+    this.team2ScoreObs$,
+    this.matchStatusObs$
   ]).pipe(
-    map(([game, score1, score2]) => {
-      return this.getPreviewGame(game, score1, score2);
+    map(([game, score1, score2, status]) => {
+      return this.getPreviewGame(game, score1, score2, status);
     }),
     tap(game => this.updateTeamSumsForGame(game))
   );
@@ -99,19 +102,21 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
     return game;
   }
 
-  private getPreviewGame(game: CustomPrevGame, score1: number, score2: number): CustomPrevGame {
+  private getPreviewGame(game: CustomPrevGame, score1: number, score2: number, status: MatchStatus): CustomPrevGame {
     const previewGame: CustomPrevGame = {
       ...game,
       team1: game.team1.map(player => ({ ...player })),
       team2: game.team2.map(player => ({ ...player })),
       scoreTeam1: score1,
       scoreTeam2: score2,
+      status,
       postResults: game.postResults ? [...game.postResults] : []
     };
 
     const shouldReuseStoredResults = previewGame.appliedResults
       && previewGame.scoreTeam1 === game.scoreTeam1
       && previewGame.scoreTeam2 === game.scoreTeam2
+      && previewGame.status === game.status
       && previewGame.postResults.length > 0;
 
     if (shouldReuseStoredResults) {
@@ -293,6 +298,7 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
 
     this.customGame.scoreTeam1 = this.team1Score();
     this.customGame.scoreTeam2 = this.team2Score();
+    this.customGame.status = this.matchStatus();
     this.customGame.savedResult = true;
     await this.matchAltSvc.saveCustomPrevMatchAsync(this.matchSearchKey, this.customGame);
     await this.matchAltSvc.updateMatchStatus(this.matchSearchKey.substring(0, 10), this.matchStatus());
@@ -372,6 +378,7 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.customGame.status = this.matchStatus();
     let currentMatch = await this.playersSvc.getCurrentRatingsAsync();
 
     const newPlayers = this.playersSvc.getAllPlayersUpdatedRatingsForGame(
@@ -455,6 +462,7 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.customGame.status = this.matchStatus();
     let currentMatch = await this.playersSvc.getCurrentRatingsAsync();
 
     const newPlayers = this.playersSvc.getAllPlayersUpdatedRatingsForGame(

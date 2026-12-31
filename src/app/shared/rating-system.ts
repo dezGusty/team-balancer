@@ -37,4 +37,8 @@ export class RatingSystemSettings {
     public static GetSignMultiplierForLoser(): number {
         return -1;
     }
+
+    public static GetBalancedMatchRatingMultiplier(): number {
+        return 0.5;
+    }
 }

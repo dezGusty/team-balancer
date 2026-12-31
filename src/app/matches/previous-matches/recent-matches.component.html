@@ -1,7 +1,7 @@
-<div class="g-row">
+<div class="history-top-outline events-scroll-strip" #eventsScrollStrip>
   @for (match of getCombinedtMatchDescriptions(); track $index) {
   <div (click)="onMatchEntryClicked($index)"
-    class="gus-button-narrow gus-border player-card-grad date-as-calendar vert-calendar gus-hoverable"
+    class="gus-button-narrow gus-border player-card-grad date-as-calendar vert-calendar gus-hoverable event-item"
     [class.gus-button-active]="$index == this.selectedIndex" [routerLink]="[getSelectedMatch($index)]">
     <span class="year">{{match.year}}</span>
     <span class="month">{{match.month}}</span>
@@ -9,7 +9,7 @@
     <span class="match-status-icon" [title]="matchStatusTitle(getStatusForIndex($index))">{{matchStatusIcon(getStatusForIndex($index))}}</span>
   </div>
   } @empty {
-  <div>No recent matches.</div>
+  <div class="no-recent-matches">No recent matches.</div>
   }
 </div>
 <br>

@@ -55,9 +55,39 @@ export class MatchService {
     return this.recentMatchStatuses[dateKey];
   }
 
+  public buildPrunedStatuses(
+    items: string[],
+    statuses: Record<string, MatchStatus>
+  ): Record<string, MatchStatus> {
+    const activeKeys = new Set<string>();
+    items.forEach(item => {
+      if (item) {
+        activeKeys.add(item);
+        activeKeys.add(item.substring(0, 10));
+      }
+    });
+
+    const pruned: Record<string, MatchStatus> = {};
+    Object.entries(statuses).forEach(([key, value]) => {
+      if (activeKeys.has(key)) {
+        pruned[key] = value;
+      }
+    });
+    return pruned;
+  }
+
   public async updateMatchStatus(dateKey: string, status: MatchStatus): Promise<void> {
     await setDoc(doc(this.firestore, `matches/${dateKey}`), { status }, { merge: true });
-    await setDoc(doc(this.firestore, 'matches/recent'), { statuses: { [dateKey]: status } }, { merge: true });
+    const prunedStatuses = this.buildPrunedStatuses(this.recentMatchNames, {
+      ...this.recentMatchStatuses,
+      [dateKey]: status
+    });
+    this.recentMatchStatuses = prunedStatuses;
+    await setDoc(
+      doc(this.firestore, 'matches/recent'),
+      { statuses: prunedStatuses },
+      { mergeFields: ['statuses'] }
+    );
     this.notificationService.show('Match status updated.');
   }
 
@@ -185,14 +215,18 @@ export class MatchService {
     const listChanged = trimmedRecentMatches.length !== this.recentMatchNames.length
       || trimmedRecentMatches.some((item, index) => item !== this.recentMatchNames[index]);
 
-    if (!listChanged) {
+    const prunedStatuses = this.buildPrunedStatuses(trimmedRecentMatches, this.recentMatchStatuses);
+    const statusesChanged = Object.keys(prunedStatuses).length !== Object.keys(this.recentMatchStatuses).length;
+
+    if (!listChanged && !statusesChanged) {
       return;
     }
 
+    this.recentMatchStatuses = prunedStatuses;
     const docName = '/matches/recent';
     const docRef = doc(this.firestore, docName);
-    const obj = { items: trimmedRecentMatches };
-    await setDoc(docRef, obj, { merge: true });
+    const obj = { items: trimmedRecentMatches, statuses: prunedStatuses };
+    await setDoc(docRef, obj, { mergeFields: ['items', 'statuses'] });
   }
 
   public async saveCustomMatchAsync(matchName: string, customGame: CustomGame) {

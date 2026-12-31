@@ -1,5 +1,5 @@
 
-import { Component, OnInit, OnDestroy, signal, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnInit, OnDestroy, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { EMPTY, Observable, Subscription } from 'rxjs';
 import { Match } from 'src/app/shared/match.model';
@@ -13,7 +13,9 @@ import { MatchStatus } from 'src/app/matchesnew/match-status';
     changeDetection: ChangeDetectionStrategy.Eager,
     templateUrl: './recent-matches.component.html'
 })
-export class RecentMatchesComponent implements OnInit, OnDestroy {
+export class RecentMatchesComponent implements OnInit, AfterViewInit, OnDestroy {
+
+  @ViewChild('eventsScrollStrip') eventsScrollStrip?: ElementRef<HTMLElement>;
 
   private subscription: Subscription = Subscription.EMPTY;
 
@@ -71,6 +73,7 @@ export class RecentMatchesComponent implements OnInit, OnDestroy {
   matchStatusIcon(status: MatchStatus | undefined): string {
     switch (status) {
       case MatchStatus.Valid:      return '✅';
+      case MatchStatus.Balanced:   return '⚖️';
       case MatchStatus.Unbalanced: return '⚠️';
       case MatchStatus.NotPlayed:  return '🚫';
       default:                     return '❓';
@@ -80,6 +83,7 @@ export class RecentMatchesComponent implements OnInit, OnDestroy {
   matchStatusTitle(status: MatchStatus | undefined): string {
     switch (status) {
       case MatchStatus.Valid:      return 'Result valid';
+      case MatchStatus.Balanced:   return 'Match played – very balanced';
       case MatchStatus.Unbalanced: return 'Match played – very unbalanced';
       case MatchStatus.NotPlayed:  return 'Match not played';
       default:                     return 'Result unknown';
@@ -106,13 +110,34 @@ export class RecentMatchesComponent implements OnInit, OnDestroy {
     this.recentAsyncMatches = this.matchSvc.getRecentMatchListAsync();
     // TODO: make sure that it's possible to receive event after reentering component
     this.subscription = this.recentAsyncMatches.subscribe((matchNames: string[]) => {
-      this.recentMatchNames = [...matchNames];;
-      this.recentMatchDescriptions = this.recentMatchNames.map(x => this.getDisplayTextForMatch(x))
+      this.recentMatchNames = [...matchNames];
+      this.recentMatchDescriptions = this.recentMatchNames.map(x => this.getDisplayTextForMatch(x));
 
       this.selectedIndex = -1;
+      this.scrollEventsToEnd();
 
       // TODO: show current selection.
     });
+  }
+
+  ngAfterViewInit(): void {
+    this.scrollEventsToEnd();
+  }
+
+  private scrollEventsToEnd(): void {
+    const strip = this.eventsScrollStrip?.nativeElement;
+    if (!strip || this.recentMatchNames.length === 0) {
+      return;
+    }
+
+    const doScroll = () => {
+      strip.scrollLeft = strip.scrollWidth;
+    };
+
+    doScroll();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(doScroll);
+    }
   }
 
   ngOnDestroy(): void {
