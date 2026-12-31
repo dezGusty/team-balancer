@@ -33,6 +33,7 @@ export class PlayersComponent {
 
   protected readonly showLoadingSig = signal(true);
   protected readonly selectedPlayerSig = signal<Player | undefined>(undefined);
+  protected readonly isNewPlayerSig = signal(false);
   protected readonly isSideNavOpenSig = signal(false);
   protected readonly sortColumnSig = signal<'id' | 'name' | 'displayName' | 'rating' | 'recent' | null>(null);
   protected readonly sortDirectionSig = signal<'asc' | 'desc'>('asc');
@@ -110,6 +111,7 @@ export class PlayersComponent {
   onNewPlayerClicked($event: any): void {
     const newPlayer = this.playersSvc.createDefaultPlayer();
     this.selectedPlayerSig.set(newPlayer);
+    this.isNewPlayerSig.set(true);
     this.isSideNavOpenSig.set(true);
   }
 
@@ -119,15 +121,18 @@ export class PlayersComponent {
 
   onPlayerSelected(player: Player) {
     this.selectedPlayerSig.set(player);
+    this.isNewPlayerSig.set(false);
     this.isSideNavOpenSig.set(true);
   }
 
   onSideNavOuterContainerClicked() {
     this.isSideNavOpenSig.set(false);
+    this.isNewPlayerSig.set(false);
   }
 
   onCloseSideNavBtnClick() {
     this.isSideNavOpenSig.set(false);
+    this.isNewPlayerSig.set(false);
   }
 
   onMovePlayerToArchive(player?: Player) {

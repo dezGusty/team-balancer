@@ -1,11 +1,13 @@
 
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild, effect, inject, model, ChangeDetectionStrategy } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild, effect, inject, input, model, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Chart, ChartConfiguration, TooltipItem, registerables } from 'chart.js';
 import { UserAuthService } from 'src/app/auth/user-auth.service';
+import { MatchService } from 'src/app/shared/match.service';
 import { Player, RecentEntry, RecentEntryType, getDisplayName } from 'src/app/shared/player.model';
 import { PlayersService } from 'src/app/shared/players.service';
+import { NotificationService } from 'src/app/utils/notification/notification.service';
 
 Chart.register(...registerables);
 
@@ -33,10 +35,15 @@ export class PlayerDetailsNewComponent implements AfterViewInit, OnDestroy {
   @ViewChild('ratingHistoryChart') ratingHistoryChart?: ElementRef<HTMLCanvasElement>;
 
   private authSvc = inject(UserAuthService);
+  private matchSvc = inject(MatchService);
+  private notificationSvc = inject(NotificationService);
   private ratingChart?: Chart;
   private viewInitialized = false;
 
+  private readonly maxRecentMatchesForAverage = 10;
+
   player = model<Player>();
+  isNewPlayer = input<boolean>(false);
   playersSvc = inject(PlayersService);
 
   private readonly chartRenderEffect = effect(() => {
@@ -69,17 +76,67 @@ export class PlayerDetailsNewComponent implements AfterViewInit, OnDestroy {
     this.onMovePlayerToActiveClicked.emit();
   }
 
+  public getDuplicateExistingPlayer(): Player | undefined {
+    if (!this.isNewPlayer()) {
+      return undefined;
+    }
+
+    const player = this.player();
+    if (!player || player.id === null || player.id === undefined || String(player.id).trim() === '') {
+      return undefined;
+    }
+
+    const parsedId = Number(player.id);
+    if (Number.isNaN(parsedId)) {
+      return undefined;
+    }
+
+    return this.playersSvc.getPlayerById(parsedId);
+  }
+
+  public getDuplicateIdWarningText(): string {
+    const duplicate = this.getDuplicateExistingPlayer();
+    if (!duplicate) {
+      return '';
+    }
+
+    return `ID ${duplicate.id} is already in use by ${getDisplayName(duplicate)}.`;
+  }
+
   async onSaveBtnClick() {
     const player = this.player();
     console.log("Save button clicked. Player is: ", player);
     if (player) {
-      const existing = this.playersSvc.getPlayerById(player.id);
-      if (existing) {
-        const oldRating = existing.rating;
-        this.playersSvc.updatePlayerById(player.id, player);
-        this.playersSvc.addManualRatingEntry(player, oldRating, player.rating);
-      } else {
+      const rawId = player.id;
+      const parsedId = Number(rawId);
+
+      if (this.isNewPlayer()) {
+        if (rawId === null || rawId === undefined || String(rawId).trim() === '' || Number.isNaN(parsedId)) {
+          this.notificationSvc.show('Please enter a valid numeric player ID.');
+          return;
+        }
+
+        const existing = this.playersSvc.getPlayerById(parsedId);
+        if (existing) {
+          this.notificationSvc.show(
+            `Cannot create player: ID ${parsedId} is already in use by ${getDisplayName(existing)}.`
+          );
+          return;
+        }
+
+        player.id = parsedId;
         await this.playersSvc.addPlayer(player);
+      } else {
+        const existing = this.playersSvc.getPlayerById(parsedId);
+        if (existing) {
+          const oldRating = existing.rating;
+          player.id = parsedId;
+          this.playersSvc.updatePlayerById(parsedId, player);
+          this.playersSvc.addManualRatingEntry(player, oldRating, player.rating);
+        } else {
+          player.id = parsedId;
+          await this.playersSvc.addPlayer(player);
+        }
       }
     }
 
@@ -88,6 +145,79 @@ export class PlayerDetailsNewComponent implements AfterViewInit, OnDestroy {
 
   onRatingChanged() {
     this.scheduleChartRender();
+  }
+
+  onApplyRecentAverageRatingClick() {
+    const player = this.player();
+    if (!player) {
+      return;
+    }
+
+    const result = this.computeRecentActivePlayersAverageRating(this.maxRecentMatchesForAverage);
+    if (!result) {
+      this.notificationSvc.show('No active players available to compute average rating.');
+      return;
+    }
+
+    player.rating = result.average;
+    this.onRatingChanged();
+
+    const matchInfo = result.matchCount > 0
+      ? `from last ${result.matchCount} match${result.matchCount === 1 ? '' : 'es'}`
+      : 'from all active players';
+    this.notificationSvc.show(
+      `Set rating to ${result.average.toFixed(2)} (average of ${result.playerCount} active player${result.playerCount === 1 ? '' : 's'} ${matchInfo}).`
+    );
+  }
+
+  public computeRecentActivePlayersAverageRating(
+    maxMatches: number = this.maxRecentMatchesForAverage
+  ): { average: number; playerCount: number; matchCount: number } | null {
+    const activePlayers = this.playersSvc
+      .getPlayers(false)
+      .filter(p => typeof p.rating === 'number' && Number.isFinite(p.rating));
+
+    if (activePlayers.length === 0) {
+      return null;
+    }
+
+    const cachedRecentMatches = (this.matchSvc.getRecentMatchListCached() ?? []).filter(Boolean);
+    let recentMatchDates: string[];
+
+    if (cachedRecentMatches.length > 0) {
+      recentMatchDates = [...new Set(cachedRecentMatches)]
+        .sort((a, b) => b.localeCompare(a))
+        .slice(0, maxMatches);
+    } else {
+      const playerMatchDates = new Set<string>();
+      activePlayers.forEach(p => {
+        (p.mostRecentMatches ?? []).forEach(entry => {
+          if (!entry.type && entry.date) {
+            playerMatchDates.add(entry.date);
+          }
+        });
+      });
+      recentMatchDates = [...playerMatchDates]
+        .sort((a, b) => b.localeCompare(a))
+        .slice(0, maxMatches);
+    }
+    const recentMatchSet = new Set(recentMatchDates);
+
+    const recentParticipants = recentMatchSet.size > 0
+      ? activePlayers.filter(p =>
+          (p.mostRecentMatches ?? []).some(entry => !entry.type && recentMatchSet.has(entry.date))
+        )
+      : [];
+
+    const sourcePlayers = recentParticipants.length > 0 ? recentParticipants : activePlayers;
+    const sum = sourcePlayers.reduce((acc, p) => acc + p.rating, 0);
+    const average = +(sum / sourcePlayers.length).toFixed(2);
+
+    return {
+      average,
+      playerCount: sourcePlayers.length,
+      matchCount: recentParticipants.length > 0 ? recentMatchDates.length : 0,
+    };
   }
 
   public playerDisplayName(): string {

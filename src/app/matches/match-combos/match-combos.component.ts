@@ -26,7 +26,7 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
   showDetailedSelectionIndex = -1;
   selectionData: CustomGame | undefined = undefined;
 
-  listOfOptions = new Array<{ value: number, diff: number, combination: string }>();
+  listOfOptions = new Array<{ value: number, diff: number, mask: number }>();
   displayedMatchCombos = new Array<{
     value: number,
     diff: number,
@@ -84,32 +84,26 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
       ? numberOfCombinationsLimit
       : this.listOfOptions.length;
 
-    this.displayedMatchCombos = this.listOfOptions.slice(0, displayedLength);
-    this.displayedMatchDetails = new Array<{
-      team1: Array<Player>,
-      team2: Array<Player>
-    }>();
+    const totalPlayers = this.playerList.length;
+    const topOptions = this.listOfOptions.slice(0, displayedLength);
 
-    this.displayedMatchCombos.forEach(element => {
+    this.displayedMatchCombos = topOptions.map(option => ({
+      value: option.value,
+      diff: option.diff,
+      combination: option.mask.toString(2).padStart(totalPlayers, '0')
+    }));
 
-      const detailedElement: {
-        team1: Array<Player>,
-        team2: Array<Player>
-      } = {
-        team1: [],
-        team2: []
-      };
-
-      const stringifiedBinary = element.combination;
-      // split the string to an array and add the names
-      stringifiedBinary.split('').forEach((value, index, array) => {
-        if (value === '1') {
-          detailedElement.team1.push(this.playerList[index]);
+    this.displayedMatchDetails = topOptions.map(option => {
+      const team1: Array<Player> = [];
+      const team2: Array<Player> = [];
+      for (let index = 0; index < totalPlayers; index++) {
+        if ((option.mask & (1 << (totalPlayers - 1 - index))) !== 0) {
+          team1.push(this.playerList[index]);
         } else {
-          detailedElement.team2.push(this.playerList[index]);
+          team2.push(this.playerList[index]);
         }
-      });
-      this.displayedMatchDetails.push(detailedElement);
+      }
+      return { team1, team2 };
     });
   }
 
@@ -136,100 +130,74 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
     // 001010
     // 001011
 
-    this.listOfOptions = new Array<{ value: number, diff: number, combination: string }>();
+    this.listOfOptions = new Array<{ value: number, diff: number, mask: number }>();
     const totalNumberOfPlayers = players.length;
-    const idealNumberOfPlayers = players.length / 2;
+    const idealNumberOfPlayers = Math.floor(totalNumberOfPlayers / 2);
+    if (idealNumberOfPlayers <= 0) {
+      return;
+    }
+
+    // Store ratings indexed by bit position (bit 0 = last player, bit n-1 = first player)
+    const ratingsByBit = new Float64Array(totalNumberOfPlayers);
     let totalSum = 0;
-    players.forEach(player => {
-      totalSum += player.rating;
-    });
-
-    let customCounter = Math.pow(2, idealNumberOfPlayers) - 2;
-    const maxValue = Math.pow(2, players.length - 1) - 1;
-    console.log('maxval:', maxValue);
-
-    // Check the user specified affinities
-    // affinity == null => no team expectation
-    // affinity == 1 => expect team 0.
-    // affinity == 2 => expect team 1
-    let affinityFilter = '';
-    const AFFINITY_NONE = '-';
     for (let index = 0; index < totalNumberOfPlayers; index++) {
-      if (players[index].affinity !== undefined && players[index].affinity !== 0) {
-        const numericalAffinity = players[index].affinity - 1;
-        affinityFilter += '' + numericalAffinity;
-      } else {
-        affinityFilter += AFFINITY_NONE;
-      }
+      const rating = players[index].rating;
+      totalSum += rating;
+      ratingsByBit[totalNumberOfPlayers - 1 - index] = rating;
     }
+    const halfSum = totalSum / 2;
 
-    let affinityFilterRev = '';
-    for (let index = 0; index < totalNumberOfPlayers; index++) {
-      if (players[index].affinity !== undefined && players[index].affinity !== 0) {
-        const numericalAffinity = 2 - players[index].affinity;
-        affinityFilterRev += '' + numericalAffinity;
-      } else {
-        affinityFilterRev += AFFINITY_NONE;
-      }
-    }
+    // Fix MSB (players[0]) to 0 to halve the search space by symmetry.
+    const maxValue = (1 << (totalNumberOfPlayers - 1)) - 1;
 
-    console.log("affinityFilter", affinityFilter);
-    console.log("affinityFilterRev", affinityFilterRev);
-
-    while (customCounter <= maxValue) {
-      customCounter++;
-      let stringifiedBinary = customCounter.toString(2);
-      if (stringifiedBinary.split('1').length - 1 !== idealNumberOfPlayers) {
-        continue;
-      }
-
-      stringifiedBinary = stringifiedBinary.padStart(totalNumberOfPlayers, '0');
-      const splitBinaryArray = stringifiedBinary.split('');
-
-      if (useAffinity) {
-        let affinityFine = true;
-        let affinityFineRev = true;
-        // Assume that the split binary array has the correct length to also use affinityFilter.
-        splitBinaryArray.forEach((value, index) => {
-          if (AFFINITY_NONE !== affinityFilter[index] && value === affinityFilter[index]) {
-            affinityFine = false;
-          }
-        });
-        splitBinaryArray.forEach((value, index) => {
-          if (AFFINITY_NONE !== affinityFilterRev[index] && value !== affinityFilterRev[index]) {
-            affinityFineRev = false;
-          }
-        });
-        if (!affinityFine && !affinityFineRev) {
-          continue;
+    // Precompute bitmasks for player affinities:
+    // affinity === 0 / undefined => no team constraint
+    // affinity === 1 => group 1
+    // affinity === 2 => group 2
+    // Index 0 corresponds to the MSB (1 << (totalNumberOfPlayers - 1)).
+    let team1Mask = 0;
+    let team2Mask = 0;
+    if (useAffinity) {
+      for (let index = 0; index < totalNumberOfPlayers; index++) {
+        const bit = 1 << (totalNumberOfPlayers - 1 - index);
+        if (players[index].affinity === 1) {
+          team1Mask |= bit;
+        } else if (players[index].affinity === 2) {
+          team2Mask |= bit;
         }
       }
+    }
+    const affinityMask = team1Mask | team2Mask;
 
-
-      let sum = 0;
-      splitBinaryArray.forEach((value, index, array) => {
-        if (value === '1') {
-          sum += players[index].rating;
-        }
-      });
-
-      // Compute the sum
-      let diff = sum - totalSum / 2;
-      if (diff < 0) {
-        diff = -diff;
+    // Enumerate only integers with exactly idealNumberOfPlayers set bits via Gosper's Hack.
+    let mask = (1 << idealNumberOfPlayers) - 1;
+    while (mask <= maxValue) {
+      let matchesAffinity = true;
+      if (useAffinity && affinityMask !== 0) {
+        const masked = mask & affinityMask;
+        matchesAffinity = masked === team1Mask || masked === team2Mask;
       }
-      this.listOfOptions.push({ value: sum, diff, combination: stringifiedBinary });
+
+      if (matchesAffinity) {
+        let sum = 0;
+        let bits = mask;
+        while (bits !== 0) {
+          const lsb = bits & -bits;
+          sum += ratingsByBit[31 - Math.clz32(lsb)];
+          bits ^= lsb;
+        }
+
+        const diff = Math.abs(sum - halfSum);
+        this.listOfOptions.push({ value: sum, diff, mask });
+      }
+
+      const c = mask & -mask;
+      const r = mask + c;
+      mask = (((r ^ mask) >>> 2) >>> (31 - Math.clz32(c))) | r;
     }
 
     // sort the list according to the difference
-    this.listOfOptions.sort((a, b) => {
-      if (a.diff < b.diff) {
-        return -1;
-      } else if (a.diff === b.diff) {
-        return 0;
-      }
-      return 1;
-    });
+    this.listOfOptions.sort((a, b) => a.diff - b.diff);
   }
 
   onGameOptionSelected($event: any, i: number) {

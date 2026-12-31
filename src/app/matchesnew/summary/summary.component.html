@@ -1,7 +1,6 @@
 <div class="gus-sidenav-container" (click)="onSideNavInnerContainerClicked($event)">
   <div class="summary-actions">
-    <button class="gus-button gus-border gus-hoverable" (click)="onCloseBtnClick()">Close</button>
-    <button class="gus-button gus-border gus-hoverable" (click)="onCopyWithAPIBtnClick()">Copy (Table 📊)</button>
+    <button class="gus-button gus-border gus-hoverable" (click)="onCloseBtnClick()">Close ❌</button>
     <button class="gus-button gus-border gus-hoverable" (click)="onCopyAsTextClick()">Copy as Text</button>
     <button class="gus-button gus-border gus-hoverable"
             [disabled]="isSendingAutoMail()"
@@ -10,7 +9,7 @@
     </button>
     <button class="gus-button gus-border gus-hoverable"
             (click)="onSendEmailClientClick()">
-      Send e-mail
+      ✉️ Send e-mail
     </button>
   </div>
   <table style="border: 1px solid;">

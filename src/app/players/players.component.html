@@ -68,6 +68,7 @@
   <app-player-details-new (onCloseBtnClicked)="onCloseSideNavBtnClick()"
     (onMovePlayerToArchiveClicked)="onMovePlayerToArchive(selectedPlayerSig())"
     (onMovePlayerToActiveClicked)="onMovePlayerToActive(selectedPlayerSig())"
-  [player]="selectedPlayerSig()"></app-player-details-new>
+    [isNewPlayer]="isNewPlayerSig()"
+    [player]="selectedPlayerSig()"></app-player-details-new>
 
 </div>

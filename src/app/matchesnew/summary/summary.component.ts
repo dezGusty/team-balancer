@@ -142,57 +142,6 @@ export class SummaryComponent {
     return { header, players: lines } as TransposeData;
   });
 
-  private createTableInMemory(): string {
-    const dataSource = this.transposedSignal();
-    var headersContent = '';
-    headersContent += `<th style="border-right: 1px solid">##</th>`;
-    dataSource.header.forEach(element => {
-      headersContent += `<th style="border-right: 1px solid">${element}</th>`
-    });
-    var rowsContent = '';
-    dataSource.players.forEach((playerLines, index) => {
-      var rowContent = `<tr><td style="border: 1px solid">${index + 1}</td>`;
-      playerLines.forEach(player => {
-        rowContent += `<td style="border: 1px solid">${player ?? ""}</td>`;
-      });
-      rowContent += '</tr>';
-      rowsContent += rowContent;
-    });
-    var result = `<table style="border: 1px solid;" #tab1>
-    <thead style="background-color: darkgray;">
-      <tr>
-        ${headersContent}
-      </tr>
-    </thead>
-    <tbody>
-      ${rowsContent}
-    </tbody>
-  </table>`
-    return result;
-  }
-
-  onCopyWithAPIBtnClick() {
-    const value = this.createTableInMemory();
-    console.log("*** value", value);
-    const spreadSheetRow = new Blob([value], { type: 'text/html' });
-
-    // Check if ClipboardItem is defined
-    if (!navigator.clipboard || !navigator.clipboard.write || !ClipboardItem) {
-      console.warn('Clipboard API not available');
-      this.notificationService.show('Clipboard API not available');
-      return;
-    }
-
-    // if (ClipboardItem)
-    navigator.clipboard.write([new ClipboardItem({ [spreadSheetRow.type]: spreadSheetRow })])
-    .then(() => {
-      this.notificationService.show('Table copied to clipboard');
-    })
-    .catch(err => {
-      this.notificationService.show('Failed to copy table to clipboard');
-    });
-  }
-
   public generateSummaryText(): string {
     const localMatches = this.activeMatchesSig().filter(m => !m.inactive);
     let result = '';
