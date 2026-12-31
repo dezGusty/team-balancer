@@ -1,4 +1,4 @@
-import { formatEventsDatePart, formatPlayerCount, generateEmailSubjectForMatches, parseDateComponents } from './summary-email-utils';
+import { formatEventsDatePart, formatPlayerCount, generateEmailSubjectForMatches, generateTeamsEmailSubjectForDate, parseDateComponents } from './summary-email-utils';
 import { GameEventData } from '../history/data-access/create-game-request.model';
 import { MatchStatus } from '../match-status';
 
@@ -145,6 +145,22 @@ describe('summary-email-utils', () => {
     it('should fallback when no active matches', () => {
       expect(generateEmailSubjectForMatches([])).toBe('[fotbal] ⚽ Update');
       expect(generateEmailSubjectForMatches([createMockMatch('2026-10-06', 8, true)])).toBe('[fotbal] ⚽ Update');
+    });
+  });
+
+  describe('generateTeamsEmailSubjectForDate', () => {
+    it('should format Tuesday Dec 22 in Romanian', () => {
+      // 2026-12-22 is a Tuesday (marți)
+      expect(generateTeamsEmailSubjectForDate('2026-12-22')).toBe('[fotbal] ⚽ marți dec 22 - echipe');
+    });
+
+    it('should handle date keys with suffix', () => {
+      // 2026-12-24 is a Thursday (joi)
+      expect(generateTeamsEmailSubjectForDate('2026-12-24_20:00')).toBe('[fotbal] ⚽ joi dec 24 - echipe');
+    });
+
+    it('should fallback for invalid date strings', () => {
+      expect(generateTeamsEmailSubjectForDate('')).toBe('[fotbal] ⚽ echipe');
     });
   });
 });

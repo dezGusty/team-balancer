@@ -1,7 +1,8 @@
-import { Component, OnInit, OnDestroy, input, signal, model, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, input, signal, model, ChangeDetectionStrategy, inject } from '@angular/core';
 import { Player, getDisplayName } from '../../shared/player.model';
 import { ActivatedRoute, Params } from '@angular/router';
 import { CustomPrevGame } from '../../shared/custom-prev-game.model';
+import { CustomGame } from '../../shared/custom-game.model';
 import { BehaviorSubject, combineLatest, filter, map, Subscription, switchMap, tap } from 'rxjs';
 import { PlayersService } from 'src/app/shared/players.service';
 import { MatchService } from 'src/app/shared/match.service';
@@ -11,6 +12,10 @@ import { FormsModule } from '@angular/forms';
 import { SmallLoadingSpinnerComponent } from 'src/app/ui/small-loading-spinner/small-loading-spinner.component';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatchStatus } from 'src/app/matchesnew/match-status';
+import { EmailNotificationService } from 'src/app/shared/email-notification.service';
+import { NotificationService } from 'src/app/utils/notification/notification.service';
+import { SettingsService } from 'src/app/shared/settings.service';
+import { generateTeamsEmailSubjectForDate } from 'src/app/matchesnew/summary/summary-email-utils';
 
 @Component({
   selector: 'app-prev-match-detail',
@@ -77,6 +82,10 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
     }),
     tap(game => this.updateTeamSumsForGame(game))
   );
+
+  private readonly emailService = inject(EmailNotificationService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly settingsService = inject(SettingsService);
 
   constructor(
     private route: ActivatedRoute,
@@ -520,6 +529,58 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
 
   public canChangeScore(): boolean {
     return !this.matchResultsStored && this.matchStatus() !== MatchStatus.NotPlayed;
+  }
+
+  public canSendTeamsEmail(referenceDate?: Date): boolean {
+    if (!this.customGame) {
+      return false;
+    }
+
+    if (this.matchStatus() !== MatchStatus.Unknown || this.matchResultsStored || this.matchResultsAppliedToRatings) {
+      return false;
+    }
+
+    const matchDateStr = (this.matchSearchKey || this.id() || '').substring(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(matchDateStr)) {
+      return false;
+    }
+
+    const now = referenceDate ?? new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return matchDateStr >= todayStr;
+  }
+
+  public getTeamsEmailSubject(): string {
+    const matchKey = this.matchSearchKey || this.id() || '';
+    return generateTeamsEmailSubjectForDate(matchKey);
+  }
+
+  public getTeamsEmailBody(): string {
+    if (!this.customGame) {
+      return '';
+    }
+
+    const game = new CustomGame(this.customGame.team1, this.customGame.team2);
+    return game.toPlainTextFormat(this.settingsService.randomizePlayerOrderSig());
+  }
+
+  public buildTeamsMailtoUrl(): string {
+    const recipients = this.emailService.getDistributionList();
+    const subject = this.getTeamsEmailSubject();
+    const body = this.getTeamsEmailBody();
+
+    const toParam = (recipients && recipients.length > 0) ? recipients.join(',') : '';
+    return `mailto:${toParam}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+
+  public onSendTeamsEmailClick(): void {
+    if (!this.canSendTeamsEmail()) {
+      return;
+    }
+
+    const mailtoUrl = this.buildTeamsMailtoUrl();
+    this.notificationService.show('Opening default email client...');
+    window.location.href = mailtoUrl;
   }
 
   private updateCanSelectStatus(): void {

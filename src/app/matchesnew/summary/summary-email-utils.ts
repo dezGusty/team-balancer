@@ -10,6 +10,16 @@ export const ROMANIAN_DAY_INITIALS: { [dayOfWeek: number]: string } = {
   6: 'S', // Sâmbătă
 };
 
+export const ROMANIAN_DAY_NAMES: { [dayOfWeek: number]: string } = {
+  0: 'duminică',
+  1: 'luni',
+  2: 'marți',
+  3: 'miercuri',
+  4: 'joi',
+  5: 'vineri',
+  6: 'sâmbătă',
+};
+
 export const ROMANIAN_MONTHS: string[] = [
   'ian', // Ianuarie
   'feb', // Februarie
@@ -106,4 +116,21 @@ export function generateEmailSubjectForMatches(matches: GameEventData[]): string
   const countsPart = parsedEvents.map(e => e.playerCount).join(', ');
 
   return `[fotbal] ⚽ ${daysPart} ${datesPart}- ${countsPart}`;
+}
+
+/**
+ * Generates the email subject for a single match's teams listing.
+ * Format: [fotbal] ⚽ marți dec 22 - echipe
+ */
+export function generateTeamsEmailSubjectForDate(dateStr: string): string {
+  const normalizedDate = dateStr.substring(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) {
+    return '[fotbal] ⚽ echipe';
+  }
+
+  const comp = parseDateComponents(normalizedDate);
+  const dayName = ROMANIAN_DAY_NAMES[comp.dayOfWeek] ?? '';
+  const monthName = ROMANIAN_MONTHS[comp.month] ?? '';
+
+  return `[fotbal] ⚽ ${dayName} ${monthName} ${comp.day} - echipe`;
 }

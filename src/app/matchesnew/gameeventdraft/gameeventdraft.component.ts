@@ -64,6 +64,7 @@ export class GameeventdraftComponent {
   );
 
   protected readonly autoSaveGameEventSignal = this.gameEventsService.autoSaveGameEventSignal;
+  protected readonly isActionsExpanded = signal<boolean>(false);
 
   private undoInactiveTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -208,6 +209,10 @@ export class GameeventdraftComponent {
   onToggleAutoSaveChange(checkboxValue: boolean) {
     console.log('onToggleAutoSaveChange', checkboxValue)
     this.gameEventsService.setAutoSave(checkboxValue);
+  }
+
+  toggleActionsExpanded() {
+    this.isActionsExpanded.update(expanded => !expanded);
   }
 
   randomizeMouseDown() {

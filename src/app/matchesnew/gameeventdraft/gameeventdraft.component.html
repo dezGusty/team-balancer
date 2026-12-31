@@ -1,23 +1,41 @@
 @if (this.selectedMatchContent(); as selectedMatchContent) {
 
-<div class="info-and-buttons-area">
-  <div class="left-info">
-    <div>
-      <h3>{{selectedMatchContent.matchDate}}</h3>
-    </div>
-    <div class="fb-docname-label">
-      {{selectedMatchContent.name}}
-    </div>
-
-    <div>
-      <label for="autosave">Auto-save</label>
-      <input type="checkbox" id="autosave" [ngModel]="this.autoSaveGameEventSignal()"
-        (ngModelChange)="this.onToggleAutoSaveChange($event)">
+<div class="info-and-buttons-area" [class.is-expanded]="this.isActionsExpanded()">
+  <div class="info-and-buttons-primary">
+    <div class="primary-info">
+      <h3 class="match-date-title">{{selectedMatchContent.matchDate}}</h3>
+      <div class="fb-docname-label desktop-only">
+        {{selectedMatchContent.name}}
+      </div>
     </div>
 
+    <div class="primary-buttons f-row">
+      <button type="button" class="gus-button gus-border gus-hoverable" (click)="transferToDraft()">📤 xfer</button>
+      <button type="button" class="gus-button gus-border gus-hoverable"
+        [disabled]="(this.hasDataToSave$ | async)==false" (click)="this.save()">Save ☁️</button>
+      <button type="button" class="gus-button gus-border gus-hoverable expand-toggle-btn"
+        [attr.aria-expanded]="this.isActionsExpanded()"
+        [attr.aria-label]="this.isActionsExpanded() ? 'Collapse options' : 'Expand options'"
+        [title]="this.isActionsExpanded() ? 'Hide extra options' : 'Show extra options'"
+        (click)="this.toggleActionsExpanded()">
+        {{this.isActionsExpanded() ? '▴' : '▾'}}
+      </button>
+    </div>
   </div>
-  <div class="right-buttons">
-    <div class="f-row">
+
+  <div class="info-and-buttons-secondary">
+    <div class="secondary-info">
+      <div class="fb-docname-label mobile-only">
+        {{selectedMatchContent.name}}
+      </div>
+      <label class="autosave-toggle" for="autosave">
+        <input type="checkbox" id="autosave" [ngModel]="this.autoSaveGameEventSignal()"
+          (ngModelChange)="this.onToggleAutoSaveChange($event)">
+        <span>Auto-save</span>
+      </label>
+    </div>
+
+    <div class="secondary-buttons f-row">
       <div class="gus-button gus-border gus-hoverable pseudo-button" (mousedown)="this.randomizeMouseDown()"
         (mouseup)="this.randomizeMouseUp()" (touchstart)="this.randomizeMouseDown()"
         (touchend)="this.randomizeMouseUp()"
@@ -30,11 +48,6 @@
         (click)="this.onToggleInactive()">
         {{this.selectedMatchContent().inactive ? '✅ A' : '🚫 D'}}
       </button>
-    </div>
-    <div class="f-row">
-      <button class="gus-button gus-border gus-hoverable" (click)="transferToDraft()">📤 xfer</button>
-      <button type="button" class="gus-button gus-border gus-hoverable"
-        [disabled]="(this.hasDataToSave$ | async)==false" (click)="this.save()">Save ☁️</button>
     </div>
   </div>
 </div>

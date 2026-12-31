@@ -59,29 +59,115 @@
 
 .info-and-buttons-area {
   display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 0.25em 0;
+}
+
+.info-and-buttons-primary {
+  display: flex;
   flex-direction: row;
-  /*split the contained items to the edges*/
+  align-items: center;
   justify-content: space-between;
+  gap: 0.5em;
 }
 
-.left-info {
+.primary-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25em;
+  min-width: 0;
 }
 
-.right-buttons {
+.match-date-title {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.primary-buttons {
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.info-and-buttons-secondary {
   display: flex;
-  flex-direction: column;
-  gap: 0.25em;
-  /* contained items shall be arranged vertically. align then to the right*/
-  justify-content: flex-end;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+
+.secondary-info {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.autosave-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.secondary-buttons {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.expand-toggle-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.1em;
+}
+
+.mobile-only {
+  display: none;
+}
+
+.desktop-only {
+  display: block;
 }
 
 .f-row {
   display: flex;
   flex-direction: row;
   gap: 0.25em;
+}
+
+@media (max-width: 768px) {
+  .match-date-title {
+    font-size: 1rem;
+  }
+
+  .desktop-only {
+    display: none;
+  }
+
+  .mobile-only {
+    display: block;
+  }
+
+  .expand-toggle-btn {
+    display: inline-flex;
+  }
+
+  .info-and-buttons-secondary {
+    display: none;
+  }
+
+  .info-and-buttons-area.is-expanded .info-and-buttons-secondary {
+    display: flex;
+    padding-top: 0.25em;
+    border-top: 1px solid var(--gus-border-color, rgba(128, 128, 128, 0.25));
+  }
 }
 
 .highlighted {
