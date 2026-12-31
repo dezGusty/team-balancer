@@ -98,7 +98,7 @@ export class PrevMatchDetailComponent implements OnInit, OnDestroy {
   }
 
   private processGamePlayerRatings(game: CustomPrevGame): CustomPrevGame {
-    this.populatePostResults(game, false);
+    this.populatePostResults(game, true);
     return game;
   }
 

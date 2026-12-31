@@ -41,4 +41,12 @@ export class RatingSystemSettings {
     public static GetBalancedMatchRatingMultiplier(): number {
         return 0.5;
     }
+
+    public static GetEloGapScale(): number {
+        return 4;
+    }
+
+    public static GetMinExpectedWinMultiplier(): number {
+        return 0.2;
+    }
 }

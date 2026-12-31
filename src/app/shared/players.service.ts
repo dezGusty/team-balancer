@@ -594,25 +594,17 @@ export class PlayersService implements OnDestroy {
             && matchRatingsCfg.losersRatingsTotal != 0
             && matchRatingsCfg.winnersRatingsTotal != 0
         ) {
-            // Determine if this was an upset (weaker team won) or expected outcome (stronger team won)
-            const wasUpset = matchRatingsCfg.winnersRatingsTotal < matchRatingsCfg.losersRatingsTotal;
-            
-            if (wasUpset) {
-                // Upset: weaker team won - apply larger rating changes
-                let ratio = matchRatingsCfg.losersRatingsTotal / matchRatingsCfg.winnersRatingsTotal;
-                // square it to make it more significant
-                ratio = ratio * ratio;
-                diffToApply = diffToApply * ratio;
-                let ratingsDiff = sign * Math.abs(matchRatingsCfg.winnersRatingsTotal - matchRatingsCfg.losersRatingsTotal) / 20;
-                diffToApply = diffToApply + ratingsDiff;
-            } else {
-                // Expected outcome: stronger team won - apply reduced rating changes
-                let ratio = matchRatingsCfg.winnersRatingsTotal / matchRatingsCfg.losersRatingsTotal;
-                // Use inverse ratio to reduce the impact for expected outcomes
-                ratio = 1 / ratio;
-                // Apply a milder multiplier for expected outcomes
-                diffToApply = diffToApply * (0.5 + 0.5 * ratio);
-            }
+            // Unified Elo logistic curve based on the team rating gap:
+            // - gap > 0 (favored team won): multiplier < 1 (reduced gain/loss, floored at 0.2)
+            // - gap = 0 (evenly rated teams): multiplier = 1
+            // - gap < 0 (underdog upset): multiplier > 1 (boosted gain/loss, up to 2.0)
+            const gap = matchRatingsCfg.winnersRatingsTotal - matchRatingsCfg.losersRatingsTotal;
+            const expectedWinProb = 1 / (1 + Math.pow(10, -gap / RatingSystemSettings.GetEloGapScale()));
+            const eloMultiplier = Math.max(
+                RatingSystemSettings.GetMinExpectedWinMultiplier(),
+                2 * (1 - expectedWinProb)
+            );
+            diffToApply = diffToApply * eloMultiplier;
         }
 
         diffToApply = diffToApply * matchRatingsCfg.ratingChangeMultiplier;
