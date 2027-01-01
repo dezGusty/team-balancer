@@ -1,12 +1,13 @@
-import { Component, NgZone, OnInit, OnDestroy, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, NgZone, OnInit, OnDestroy, Input, ChangeDetectionStrategy, signal, Optional } from '@angular/core';
 import { Subscription, Subject } from 'rxjs';
 import { Match } from '../shared/match.model';
-import { Player, filterPlayerArray } from '../shared/player.model';
+import { Player, filterPlayerArray, getDisplayName } from '../shared/player.model';
 import { PlayersService } from '../shared/players.service';
 import { ActivatedRoute } from '@angular/router';
 import { DraftService } from '../shared/draft.service';
 import { PlayerChangeInfo } from '../shared/player-change-info';
 import { NotificationService } from '../utils/notification/notification.service';
+import { PairStats, PairingsSummary, PlayerPairingsService } from '../shared/player-pairings.service';
 
 import { MatchCombosComponent } from '../matches/match-combos/match-combos.component';
 import { CommonModule } from '@angular/common';
@@ -34,6 +35,7 @@ export class CustomgameComponent implements OnInit, OnDestroy {
   private useDraftPlayersAsInput = false;
 
   searchedName: string = '';
+  removeSearchedName: string = '';
   public showCombinations = false;
 
   public matchData = new Match(new Date(Date.now()));
@@ -55,7 +57,8 @@ export class CustomgameComponent implements OnInit, OnDestroy {
     private draftSvc: DraftService,
     private notificationService: NotificationService,
     private route: ActivatedRoute,
-    private ngZone: NgZone) {
+    private ngZone: NgZone,
+    @Optional() private pairingsSvc?: PlayerPairingsService) {
     this.matchData.availablePlayersPool = this.playersSvc.getPlayers();
     this.matchData.draftPlayers.forEach(element => {
       this.matchData.removePlayerFromPool(element);
@@ -151,8 +154,13 @@ export class CustomgameComponent implements OnInit, OnDestroy {
   }
 
   onRemoveSelectedPlayer(player: Player) {
+    player.affinity = 0;
     this.matchData.movePlayerBackToPool(player);
     this.searchedName = '';
+  }
+
+  onPlayerResetAffinity(player: Player) {
+    player.affinity = 0;
   }
 
   onPlayerLockTeam1(player: Player) {
@@ -163,14 +171,104 @@ export class CustomgameComponent implements OnInit, OnDestroy {
     player.affinity = player.affinity === 2 ? 0 : 2;
   }
 
-  public isAddPlayerSideNavOpen = false;
+  public isAddPlayerSideNavOpen = signal(false);
+  public isRemovePlayerSideNavOpen = signal(false);
+  public isPairingsSideNavOpen = signal(false);
+  public isLoadingPairings = signal(false);
+  public pairingsSummary = signal<PairingsSummary>({ matchCount: 0, pairs: new Map() });
+  public selectedPairDetail = signal<{
+    rowPlayer: Player;
+    colPlayer: Player;
+    stats: PairStats;
+  } | null>(null);
 
   openAddPlayerSideNav() {
-    this.isAddPlayerSideNavOpen = true;
+    this.isRemovePlayerSideNavOpen.set(false);
+    this.isPairingsSideNavOpen.set(false);
+    this.isAddPlayerSideNavOpen.set(true);
   }
 
   closeAddPlayerSideNav() {
-    this.isAddPlayerSideNavOpen = false;
+    this.isAddPlayerSideNavOpen.set(false);
+  }
+
+  openRemovePlayerSideNav() {
+    this.isAddPlayerSideNavOpen.set(false);
+    this.isPairingsSideNavOpen.set(false);
+    this.isRemovePlayerSideNavOpen.set(true);
+  }
+
+  closeRemovePlayerSideNav() {
+    this.isRemovePlayerSideNavOpen.set(false);
+  }
+
+  async openPairingsSideNav() {
+    this.isAddPlayerSideNavOpen.set(false);
+    this.isRemovePlayerSideNavOpen.set(false);
+    this.selectedPairDetail.set(null);
+    this.isPairingsSideNavOpen.set(true);
+
+    if (!this.pairingsSvc) {
+      return;
+    }
+
+    this.isLoadingPairings.set(true);
+    try {
+      const summary = await this.pairingsSvc.getRecentPairingsAsync();
+      this.pairingsSummary.set(summary);
+    } finally {
+      this.isLoadingPairings.set(false);
+    }
+  }
+
+  closePairingsSideNav() {
+    this.isPairingsSideNavOpen.set(false);
+    this.selectedPairDetail.set(null);
+  }
+
+  getPlayerShortName(player: Player, maxLen = 6): string {
+    const name = getDisplayName(player).trim();
+    return name.length > maxLen ? name.slice(0, maxLen) : name;
+  }
+
+  getPlayerFullName(player: Player): string {
+    return getDisplayName(player);
+  }
+
+  getPairStatsForPlayers(playerA: Player, playerB: Player): PairStats {
+    return PlayerPairingsService.getPairStats(this.pairingsSummary(), playerA.id, playerB.id);
+  }
+
+  getPairCellClass(playerA: Player, playerB: Player): string {
+    if (playerA.id === playerB.id) {
+      return 'pair-cell-diag';
+    }
+    const stats = this.getPairStatsForPlayers(playerA, playerB);
+    if (stats.withCount === 0 && stats.againstCount === 0) {
+      return 'pair-cell-empty';
+    }
+    if (stats.withCount > stats.againstCount) {
+      return 'pair-cell-with';
+    }
+    if (stats.againstCount > stats.withCount) {
+      return 'pair-cell-against';
+    }
+    return 'pair-cell-even';
+  }
+
+  isPairCellSelected(playerA: Player, playerB: Player): boolean {
+    const sel = this.selectedPairDetail();
+    if (!sel) return false;
+    return (sel.rowPlayer.id === playerA.id && sel.colPlayer.id === playerB.id)
+      || (sel.rowPlayer.id === playerB.id && sel.colPlayer.id === playerA.id);
+  }
+
+  onPairCellClicked(rowPlayer: Player, colPlayer: Player): void {
+    if (rowPlayer.id === colPlayer.id) {
+      return;
+    }
+    const stats = this.getPairStatsForPlayers(rowPlayer, colPlayer);
+    this.selectedPairDetail.set({ rowPlayer, colPlayer, stats });
   }
 
   onAvailablePlayerSelected($event: any) {
@@ -178,7 +276,15 @@ export class CustomgameComponent implements OnInit, OnDestroy {
     if (!selectedPlayer) return;
     this.matchData.movePlayerToDraft(selectedPlayer);
     this.searchedName = '';
-    this.isAddPlayerSideNavOpen = false;
+    this.isAddPlayerSideNavOpen.set(false);
+  }
+
+  onRemovePlayerFromSideNav($event: any) {
+    const selectedPlayer: Player = $event;
+    if (!selectedPlayer) return;
+    this.onRemoveSelectedPlayer(selectedPlayer);
+    this.removeSearchedName = '';
+    this.isRemovePlayerSideNavOpen.set(false);
   }
 
   onMakeTeamsClicked() {

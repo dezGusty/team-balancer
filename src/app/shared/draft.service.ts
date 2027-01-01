@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Subscription, BehaviorSubject, map, tap, shareReplay, catchError } from 'rxjs';
+import { Subscription, BehaviorSubject, filter, shareReplay } from 'rxjs';
 import { getDisplayName, Player } from './player.model';
 import { DraftChangeInfo } from './draft-change-info';
 import { UserAuthService } from '../auth/user-auth.service';
@@ -12,6 +12,11 @@ import { SettingsService } from './settings.service';
 export class DraftService {
   selectedDraftPlayers: Player[] = [];
   playerDraftChangeEvent = new BehaviorSubject<DraftChangeInfo | undefined>(undefined);
+  private readonly draftPlayersSubject$ = new BehaviorSubject<Player[] | undefined>(undefined);
+  public readonly draftPlayers$ = this.draftPlayersSubject$.asObservable().pipe(
+    filter((players): players is Player[] => players !== undefined),
+    shareReplay(1)
+  );
 
   constructor(
     private firestore: Firestore,
@@ -48,6 +53,7 @@ export class DraftService {
    */
   subscribeToDataSources() {
     console.log('[draft-svc] subscribing');
+    this.unsubscribeFromDataSources();
 
     // Emit an event to signal that the app is fetching / loading data
     const playerInfo = new DraftChangeInfo([], 'loading', 'Fetching draft data...');
@@ -60,7 +66,8 @@ export class DraftService {
         console.log('draft data change');
 
         const castedItem = draftDocContents as { players: Player[] };
-        this.selectedDraftPlayers = [...castedItem.players];
+        this.selectedDraftPlayers = [...(castedItem?.players ?? [])];
+        this.draftPlayersSubject$.next(this.selectedDraftPlayers);
         console.log('[draft-svc] selected players', this.selectedDraftPlayers);
         let notification = new DraftChangeInfo(this.selectedDraftPlayers, 'info', 'loaded');
         this.playerDraftChangeEvent.next(notification);
@@ -76,6 +83,7 @@ export class DraftService {
    */
   unsubscribeFromDataSources() {
     this.subscriptions.forEach(sub => sub.unsubscribe());
+    this.subscriptions = [];
   }
 
   /**

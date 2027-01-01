@@ -110,3 +110,133 @@
   font-size: 0.8rem;
   line-height: 1;
 }
+
+.pairings-sidenav-container {
+  width: min(100vw, 560px);
+  max-width: 100vw;
+  padding: 5rem 0.75rem 2rem;
+  overflow-y: auto;
+}
+
+.pairings-title {
+  margin: 0.6rem 0 0.35rem;
+}
+
+.pairings-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  margin: 0 0 0.6rem;
+}
+
+.legend-chip {
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.legend-hint {
+  color: var(--gus-secondary-text-color, #9aa4b0);
+}
+
+.pairings-detail-banner {
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.88rem;
+  background: var(--gus-secondary-grad, rgba(255, 255, 255, 0.05));
+}
+
+.detail-with {
+  color: #56d364;
+  font-weight: 700;
+}
+
+.detail-against {
+  color: #f85149;
+  font-weight: 700;
+}
+
+.pairings-status {
+  font-size: 0.9rem;
+  color: var(--gus-secondary-text-color, #9aa4b0);
+}
+
+.pairings-matrix-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pairings-matrix-table {
+  border-collapse: collapse;
+  font-size: 0.72rem;
+  width: max-content;
+}
+
+.pairings-matrix-table th,
+.pairings-matrix-table td {
+  border: 1px solid rgba(150, 150, 150, 0.25);
+  text-align: center;
+  padding: 0.2rem 0.25rem;
+  white-space: nowrap;
+}
+
+.matrix-corner,
+.matrix-row-header {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: var(--gus-primary-bck-color, #1a1f24);
+  text-align: left;
+  font-weight: 600;
+  max-width: 5.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matrix-col-header {
+  font-weight: 600;
+  min-width: 2.3rem;
+}
+
+.matrix-cell {
+  min-width: 2.3rem;
+  height: 2rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pair-cell-diag {
+  cursor: default;
+  color: rgba(150, 150, 150, 0.5);
+  background-color: rgba(128, 128, 128, 0.08);
+}
+
+.pair-cell-empty {
+  color: rgba(150, 150, 150, 0.55);
+}
+
+.pair-cell-with {
+  background-color: rgba(46, 160, 67, 0.24);
+  color: #56d364;
+  font-weight: 600;
+}
+
+.pair-cell-against {
+  background-color: rgba(215, 58, 73, 0.24);
+  color: #f85149;
+  font-weight: 600;
+}
+
+.pair-cell-even {
+  background-color: rgba(216, 163, 26, 0.22);
+  color: #e3b341;
+  font-weight: 600;
+}
+
+.pair-cell-selected {
+  outline: 2px solid var(--gus-impact-text-color, #2bb7e2);
+  outline-offset: -2px;
+}

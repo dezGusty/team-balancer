@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, Injector, OnDestroy, runInInjectionContext } from '@angular/core';
-import { Firestore, doc, docData, setDoc } from '@angular/fire/firestore';
-import { BehaviorSubject, Observable, Subject, Subscription, catchError, map, shareReplay, switchMap, tap, throwError } from 'rxjs';
-import { DraftChangeInfo } from 'src/app/shared/draft-change-info';
+import { Injectable, OnDestroy } from '@angular/core';
+import { Firestore, doc, setDoc } from '@angular/fire/firestore';
+import { BehaviorSubject, Observable, Subject, Subscription, catchError, combineLatest, map, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { DraftService } from 'src/app/shared/draft.service';
 import { Player, getDisplayName } from 'src/app/shared/player.model';
 import { SettingsService } from 'src/app/shared/settings.service';
 import { LoadingFlagService } from 'src/app/utils/loading-flag.service';
@@ -18,16 +18,13 @@ export class DraftSelectionService implements OnDestroy {
 
   triggerDataRetrieval$ = new BehaviorSubject<boolean>(true);
 
-  public nextMatchDraft$ = this.triggerDataRetrieval$.asObservable().pipe(
-    switchMap(_ => {
-      this.loadingFlagService.setLoadingFlag(true, "next-match-draft");
-      return runInInjectionContext(this.injector, () => docData(doc(this.firestore, 'drafts/next')));
-    }),
-    map(nextMatchesDocContents => {
-      const playerList = nextMatchesDocContents as DraftSelectionData;
-      return playerList;
-    }),
-    tap((_) => { this.loadingFlagService.setLoadingFlag(false, "next-match-draft"); }),
+  // Reuses the single drafts/next listener managed by DraftService without re-subscribing to Firestore.
+  public nextMatchDraft$: Observable<DraftSelectionData> = combineLatest([
+    this.triggerDataRetrieval$,
+    this.draftService.draftPlayers$
+  ]).pipe(
+    map(([_, players]) => ({ players } as DraftSelectionData)),
+    tap(() => { this.loadingFlagService.setLoadingFlag(false, "next-match-draft"); }),
     catchError(this.handleError),
     shareReplay(1),
   );
@@ -45,9 +42,9 @@ export class DraftSelectionService implements OnDestroy {
 
   constructor(
     private firestore: Firestore,
+    private draftService: DraftService,
     private loadingFlagService: LoadingFlagService,
-    private settingsSvc: SettingsService,
-    private injector: Injector) {
+    private settingsSvc: SettingsService) {
     this.subscriptions.push(this.storedMatch$.subscribe());
   }
 

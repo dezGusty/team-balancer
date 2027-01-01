@@ -1,8 +1,9 @@
-import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, Input, OnDestroy, ChangeDetectionStrategy, Optional, ChangeDetectorRef } from '@angular/core';
 import { Player } from 'src/app/shared/player.model';
 import { EMPTY, Observable, Subscription } from 'rxjs';
 import { CustomGame } from 'src/app/shared/custom-game.model';
 import { RatingSystemSettings } from 'src/app/shared/rating-system';
+import { PairingsSummary, PlayerPairingsService } from 'src/app/shared/player-pairings.service';
 
 import { MatchVersusComponent } from '../match-versus/match-versus.component';
 import { MatchStorageComponent } from '../match-storage/match-storage.component';
@@ -30,8 +31,14 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
   displayedMatchCombos = new Array<{
     value: number,
     diff: number,
-    combination: string
+    combination: string,
+    mask: number,
+    repeatScore?: number,
+    freshnessLevel?: 'fresh' | 'mixed' | 'repeated',
+    freshnessLabel?: string
   }>();
+
+  pairingsMatchCount = 0;
 
   // one to one mapping for the same index with the displayedMatchCombos array
   displayedMatchDetails = new Array<{
@@ -39,7 +46,10 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
     team2: Array<Player>
   }>();
 
-  constructor() {
+  constructor(
+    @Optional() private pairingsSvc?: PlayerPairingsService,
+    @Optional() private cdr?: ChangeDetectorRef
+  ) {
 
   }
 
@@ -90,7 +100,8 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
     this.displayedMatchCombos = topOptions.map(option => ({
       value: option.value,
       diff: option.diff,
-      combination: option.mask.toString(2).padStart(totalPlayers, '0')
+      combination: option.mask.toString(2).padStart(totalPlayers, '0'),
+      mask: option.mask
     }));
 
     this.displayedMatchDetails = topOptions.map(option => {
@@ -104,6 +115,63 @@ export class MatchCombosComponent implements OnInit, OnDestroy {
         }
       }
       return { team1, team2 };
+    });
+
+    this.loadRepeatScoresForDisplayedCombos();
+  }
+
+  public applyPairingsToDisplayedCombos(summary: PairingsSummary): void {
+    this.pairingsMatchCount = summary.matchCount;
+    if (summary.matchCount === 0 || this.displayedMatchCombos.length === 0) {
+      return;
+    }
+
+    const totalPlayers = this.playerList.length;
+    const withMatrix = PlayerPairingsService.buildWithMatrix(this.playerList, summary);
+    const scores = this.displayedMatchCombos.map(option =>
+      PlayerPairingsService.computeComboRepeatScore(option.mask, totalPlayers, withMatrix)
+    );
+
+    const minScore = Math.min(...scores);
+    const maxScore = Math.max(...scores);
+    const range = maxScore - minScore;
+
+    this.displayedMatchCombos = this.displayedMatchCombos.map((option, idx) => {
+      const repeatScore = scores[idx];
+      let freshnessLevel: 'fresh' | 'mixed' | 'repeated' = 'fresh';
+      let freshnessLabel = 'Fresh';
+
+      if (range > 0) {
+        const normalized = (repeatScore - minScore) / range;
+        if (normalized > 0.66) {
+          freshnessLevel = 'repeated';
+          freshnessLabel = 'Repeated';
+        } else if (normalized > 0.33) {
+          freshnessLevel = 'mixed';
+          freshnessLabel = 'Mixed';
+        }
+      } else if (repeatScore > 0) {
+        freshnessLevel = 'mixed';
+        freshnessLabel = 'Mixed';
+      }
+
+      return {
+        ...option,
+        repeatScore,
+        freshnessLevel,
+        freshnessLabel
+      };
+    });
+  }
+
+  private loadRepeatScoresForDisplayedCombos(): void {
+    if (!this.pairingsSvc || this.displayedMatchCombos.length === 0) {
+      return;
+    }
+
+    this.pairingsSvc.getRecentPairingsAsync().then(summary => {
+      this.applyPairingsToDisplayedCombos(summary);
+      this.cdr?.markForCheck();
     });
   }
 

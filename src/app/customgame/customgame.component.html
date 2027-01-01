@@ -3,6 +3,12 @@
   <div class="customgame-toolbar f-row ">
     <div class="toolbar-actions">
       <button type="button" class="gus-button gus-border gus-hoverable toolbar-btn" (click)="openAddPlayerSideNav()">➕ <span class="toolbar-btn-label">Add</span></button>
+      <button type="button" class="gus-button gus-border gus-hoverable toolbar-btn"
+        [disabled]="matchData.draftPlayers.length === 0"
+        (click)="openRemovePlayerSideNav()">➖ <span class="toolbar-btn-label">Remove</span></button>
+      <button type="button" class="gus-button gus-border gus-hoverable toolbar-btn"
+        [disabled]="matchData.draftPlayers.length < 2"
+        (click)="openPairingsSideNav()">🤝 <span class="toolbar-btn-label">Pairings</span></button>
       <button type="button" class="gus-button gus-border gus-hoverable toolbar-btn" (click)="onMakeTeamsClicked()">
         <img rel="preload" class="align-self-center" src="./../../assets/tshirt.svg" height="20rem" alt="" />
         <span class="toolbar-btn-label">Make teams...</span>
@@ -30,7 +36,10 @@
                 👈 <span class="player-action-label">Left</span>
               </button>
               <button type="button" class="gus-button gus-border gus-hoverable player-action-btn"
-                (click)="onRemoveSelectedPlayer(playerItem)" title="Remove">❌</button>
+                [class.gus-button-active]="!playerItem.affinity"
+                (click)="onPlayerResetAffinity(playerItem)" title="Clear team assignment (neutral)">
+                ↔️ <span class="player-action-label">Neutral</span>
+              </button>
               <button type="button" class="gus-button gus-border gus-hoverable player-action-btn"
                 [class.gus-button-active]="playerItem.affinity === 2"
                 (click)="onPlayerLockTeam2(playerItem)" title="Assign to team 2">
@@ -55,7 +64,9 @@
 }
 
 <div id="available-players-sidenav" class="gus-sidenav"
-  [ngClass]="isAddPlayerSideNavOpen ? 'gus-sidenav-shown' : 'gus-sidenav-hidden'" (click)="closeAddPlayerSideNav()">
+  [class.gus-sidenav-shown]="isAddPlayerSideNavOpen()"
+  [class.gus-sidenav-hidden]="!isAddPlayerSideNavOpen()"
+  (click)="closeAddPlayerSideNav()">
   <div class="gus-sidenav-container" (click)="$event.stopPropagation()">
     <button type="button" class="gus-button gus-border gus-hoverable" (click)="closeAddPlayerSideNav()">Close ❌</button>
     <h5>Available players ({{ matchData.availablePlayersPool.length }})</h5>
@@ -71,4 +82,100 @@
     </app-player-card>
     }
   </div>
+</div>
+
+<div id="remove-players-sidenav" class="gus-sidenav"
+  [class.gus-sidenav-shown]="isRemovePlayerSideNavOpen()"
+  [class.gus-sidenav-hidden]="!isRemovePlayerSideNavOpen()"
+  (click)="closeRemovePlayerSideNav()">
+  <div class="gus-sidenav-container" (click)="$event.stopPropagation()">
+    <button type="button" class="gus-button gus-border gus-hoverable" (click)="closeRemovePlayerSideNav()">Close ❌</button>
+    <h5>Remove players ({{ matchData.draftPlayers.length }})</h5>
+    <div class="col-12 col-md-10 col-lg-8 col-xl-6 border-bottom gus-search-box">
+      <input class="form-control border-0" type="text" [(ngModel)]="removeSearchedName"
+        placeholder="Search..." aria-label="Search players to remove" />
+    </div>
+    @for (
+    playerItem of this.matchData.draftPlayers
+    | playerFilter: removeSearchedName
+    ; track playerItem) {
+    <app-player-card [player]="playerItem" (playerSelected)="onRemovePlayerFromSideNav($event)">
+    </app-player-card>
+    }
+  </div>
+</div>
+
+<div id="pairings-sidenav" class="gus-sidenav"
+  [class.gus-sidenav-shown]="isPairingsSideNavOpen()"
+  [class.gus-sidenav-hidden]="!isPairingsSideNavOpen()"
+  (click)="closePairingsSideNav()">
+  @if (isPairingsSideNavOpen()) {
+  <div class="gus-sidenav-container pairings-sidenav-container" (click)="$event.stopPropagation()">
+    <button type="button" class="gus-button gus-border gus-hoverable" (click)="closePairingsSideNav()">Close ❌</button>
+    <h5 class="pairings-title">Pairings matrix (last {{ pairingsSummary().matchCount }} matches)</h5>
+    <p class="pairings-legend">
+      <span class="legend-chip pair-cell-with">With</span>
+      <span class="legend-chip pair-cell-against">Against</span>
+      <span class="legend-chip pair-cell-even">Even</span>
+      <span class="legend-hint">Cell format: with/against. Tap a cell for details.</span>
+    </p>
+
+    @if (selectedPairDetail(); as detail) {
+    <div class="pairings-detail-banner gus-border">
+      <strong>{{ getPlayerFullName(detail.rowPlayer) }}</strong> &amp;
+      <strong>{{ getPlayerFullName(detail.colPlayer) }}</strong>:
+      <span class="detail-with">{{ detail.stats.withCount }} together</span> ·
+      <span class="detail-against">{{ detail.stats.againstCount }} against</span>
+    </div>
+    }
+
+    @if (isLoadingPairings()) {
+    <p class="pairings-status">Loading recent matches...</p>
+    } @else if (pairingsSummary().matchCount === 0) {
+    <p class="pairings-status">No recent matches available to compute pairings.</p>
+    } @else {
+    <div class="pairings-matrix-scroll">
+      <table class="pairings-matrix-table">
+        <thead>
+          <tr>
+            <th class="matrix-corner"></th>
+            @for (colPlayer of matchData.draftPlayers; track colPlayer.id) {
+            <th class="matrix-col-header" [title]="getPlayerFullName(colPlayer)">
+              {{ getPlayerShortName(colPlayer, 4) }}
+            </th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (rowPlayer of matchData.draftPlayers; track rowPlayer.id) {
+          <tr>
+            <th class="matrix-row-header" [title]="getPlayerFullName(rowPlayer)">
+              {{ getPlayerShortName(rowPlayer, 7) }}
+            </th>
+            @for (colPlayer of matchData.draftPlayers; track colPlayer.id) {
+              @if (rowPlayer.id === colPlayer.id) {
+              <td class="matrix-cell pair-cell-diag">—</td>
+              } @else {
+              @let stats = getPairStatsForPlayers(rowPlayer, colPlayer);
+              <td class="matrix-cell"
+                [ngClass]="getPairCellClass(rowPlayer, colPlayer)"
+                [class.pair-cell-selected]="isPairCellSelected(rowPlayer, colPlayer)"
+                [title]="getPlayerFullName(rowPlayer) + ' & ' + getPlayerFullName(colPlayer) + ': ' + stats.withCount + ' with, ' + stats.againstCount + ' against'"
+                (click)="onPairCellClicked(rowPlayer, colPlayer)">
+                @if (stats.withCount === 0 && stats.againstCount === 0) {
+                  ·
+                } @else {
+                  {{ stats.withCount }}/{{ stats.againstCount }}
+                }
+              </td>
+              }
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+  </div>
+  }
 </div>

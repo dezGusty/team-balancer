@@ -4,7 +4,18 @@
     <div style="cursor: pointer" (click)="onGameOptionSelected(gameOption, $index);">
       <span class="game-option-index"># {{$index+1}}</span>
       <span class="game-option-index">combo-code: {{gameOption.combination}}</span>
-      <p class="game-option-index">diff: {{gameOption.diff}}</p>
+      <div class="combo-meta-row">
+        <span class="game-option-index">diff: {{gameOption.diff}}</span>
+        @if (gameOption.repeatScore !== undefined) {
+        <span class="freshness-badge"
+          [class.freshness-fresh]="gameOption.freshnessLevel === 'fresh'"
+          [class.freshness-mixed]="gameOption.freshnessLevel === 'mixed'"
+          [class.freshness-repeated]="gameOption.freshnessLevel === 'repeated'"
+          [title]="'Recent teammate overlaps across all pairs in this matchup (last ' + pairingsMatchCount + ' matches). Lower = fresher teams.'">
+          🔁 {{gameOption.repeatScore}} · {{gameOption.freshnessLabel}}
+        </span>
+        }
+      </div>
       <app-match-versus [contentsIndex]="$index" [displayedMatchDetails]="this.displayedMatchDetails"
         [playerList]="this.playerList">
       </app-match-versus>

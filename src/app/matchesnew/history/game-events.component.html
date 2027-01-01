@@ -56,6 +56,8 @@
   [ngClass]="this.isSideNavOpen ? 'gus-sidenav-shown' : 'gus-sidenav-hidden'"
   (click)="onSideNavOuterContainerClicked()">
 
+  @if (this.isSideNavOpen) {
   <app-summary (onCloseBtnClicked)="onCloseSummaryClicked()" [availableEvents]="activeGameEventTitlesSig()"></app-summary>
+  }
 
 </div>

@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, Injector, runInInjectionContext } from '@angular/core';
-import { Firestore, doc, docData } from '@angular/fire/firestore';
-import { BehaviorSubject, Observable, catchError, map, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { BehaviorSubject, Observable, catchError, combineLatest, map, shareReplay, tap, throwError } from 'rxjs';
 import { Player } from 'src/app/shared/player.model';
+import { PlayersService } from 'src/app/shared/players.service';
 import { LoadingFlagService } from 'src/app/utils/loading-flag.service';
 
 
@@ -19,21 +19,24 @@ export class CurrentPlayersService {
 
   triggerDataRetrieval$ = new BehaviorSubject<boolean>(true);
 
-  public currentPlayers$ = this.triggerDataRetrieval$.asObservable().pipe(
-    switchMap(_ => {
-      this.loadingFlagService.setLoadingFlag(true, "current-player-load");
-      return runInInjectionContext(this.injector, () => docData(doc(this.firestore, 'ratings/current')));
-    }),
-    map(currentPlayersData => { return currentPlayersData as CurrentPlayersData }),
-    tap((_) => { this.loadingFlagService.setLoadingFlag(false, "current-player-load"); }),
+  // Reuses the single ratings/current listener managed by PlayersService without re-subscribing to Firestore.
+  public currentPlayers$: Observable<CurrentPlayersData> = combineLatest([
+    this.triggerDataRetrieval$,
+    this.playersService.currentRatingsSnapshot$
+  ]).pipe(
+    map(([_, snap]) => ({
+      players: snap.players ?? [],
+      label: snap.label ?? '',
+      version: (snap as unknown as Partial<CurrentPlayersData>).version ?? 0
+    })),
+    tap(() => { this.loadingFlagService.setLoadingFlag(false, "current-player-load"); }),
     catchError(this.handleError),
     shareReplay(1),
   );
 
   constructor(
-    private firestore: Firestore,
-    private loadingFlagService: LoadingFlagService,
-    private injector: Injector
+    private playersService: PlayersService,
+    private loadingFlagService: LoadingFlagService
   ) { }
 
 

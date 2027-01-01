@@ -41,7 +41,8 @@ export class Match {
         }
 
         this.removePlayerFromPool(newPlayer);
-        this.draftPlayers.push(newPlayer);
+        // Reassign to a new array reference so pure pipes (e.g. playerFilter) detect the change.
+        this.draftPlayers = [...this.draftPlayers, newPlayer];
 
         return true;
     }

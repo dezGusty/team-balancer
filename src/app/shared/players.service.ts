@@ -1,6 +1,6 @@
 import { Player, RecentEntryType } from './player.model';
 import { Injectable, Injector, OnDestroy, runInInjectionContext } from '@angular/core';
-import { BehaviorSubject, catchError, finalize, map, of, shareReplay, Subject, Subscription, switchMap, tap } from 'rxjs';
+import { BehaviorSubject, catchError, filter, finalize, map, of, shareReplay, Subject, Subscription, switchMap, tap } from 'rxjs';
 import { CustomPrevGame } from './custom-prev-game.model';
 import { AppStorage } from './app-storage';
 
@@ -61,7 +61,6 @@ export class PlayersService implements OnDestroy {
             this.subscribeToDataSources();
         }
 
-        this.subscriptions.push(this.players$.subscribe());
         this.subscriptions.push(this.updatePlayers$.subscribe());
     }
 
@@ -73,22 +72,16 @@ export class PlayersService implements OnDestroy {
     private currentPlayerList: Player[] = [];
     private archivedPlayerList: Player[] = [];
 
-    // An observable for the current players list
-    currentPlayersSubject$ = new BehaviorSubject<boolean>(true);
-    public players$ = this.currentPlayersSubject$.asObservable().pipe(
-        tap(_ => console.log("players$ triggered")),
-        tap((_) => { this.loadingFlagService.setLoadingFlag(true, "players-list"); }),
-        switchMap(_ => runInInjectionContext(this.injector, () => docData(doc(this.firestore, '/ratings/current')))),
-        map(playersDocContent => {
-            const snap: PlayerRatingSnapshot = playersDocContent as PlayerRatingSnapshot;
-            const playersArray: Player[] = snap.players;
-            return playersArray;
-        }),
-        tap((_) => { this.loadingFlagService.setLoadingFlag(false, "players-list"); }),
-        catchError((err) => {
-            console.log("read game events encountered issue");
-            return of<Player[]>([]);
-        }),
+    // Single shared snapshot stream fed by subscribeToDataSources() — avoids duplicate docData listeners
+    private readonly currentRatingsSnapshotSubject$ = new BehaviorSubject<PlayerRatingSnapshot | undefined>(undefined);
+    public readonly currentRatingsSnapshot$ = this.currentRatingsSnapshotSubject$.asObservable().pipe(
+        filter((snap): snap is PlayerRatingSnapshot => snap !== undefined),
+        shareReplay(1),
+    );
+
+    // An observable for the current players list, derived from the single ratings/current listener
+    public players$ = this.currentRatingsSnapshot$.pipe(
+        map(snap => snap.players ?? []),
         shareReplay(1),
     );
 
@@ -96,7 +89,6 @@ export class PlayersService implements OnDestroy {
     public updatePlayers$ = this.uplatePlayersSubject$.asObservable().pipe(
         tap(_ => this.loadingFlagService.setLoadingFlag(true, "players-update")),
         switchMap(players => setDoc(doc(this.firestore, '/ratings/current'), { players: players }, { merge: true })),
-        tap(_ => this.currentPlayersSubject$.next(true)),
         catchError((err) => {
             console.log("update players encountered issue");
             return of();
@@ -119,33 +111,39 @@ export class PlayersService implements OnDestroy {
         this.playerDataChangeEvent.next(playerInfo);
 
         // subscribe to firebase collection changes.
+        this.unsubscribeFromDataSources();
+        this.loadingFlagService.setLoadingFlag(true, "players-list");
         const ratingsDocRef = doc(this.firestore, '/ratings/current');
-        this.dataChangeSubscriptions.push(docData(ratingsDocRef).subscribe({
+        this.dataChangeSubscriptions.push(runInInjectionContext(this.injector, () => docData(ratingsDocRef)).subscribe({
             next: playerListDoc => {
 
                 console.log('[players] current ratings watcher notified');
+                this.loadingFlagService.setLoadingFlag(false, "players-list");
 
-                // if (!playerListDoc.exists) {
-                //     this.playerDataChangeEvent.next(new PlayerChangeInfo(null, 'error', 'Could not connect to DB'));
-                //     return;
-                // }
                 const snap: PlayerRatingSnapshot = playerListDoc as PlayerRatingSnapshot;
-                const playersArray: Player[] = snap.players; //playerListDoc.get('players');
+                if (!snap || !snap.players) {
+                    return;
+                }
+                const playersArray: Player[] = snap.players;
                 playersArray.forEach(x => x.isArchived = false);
-                this.currentLabel = snap.label; //playerListDoc.get('label');
+                this.currentLabel = snap.label;
                 this.currentPlayerList = playersArray;
+                this.currentRatingsSnapshotSubject$.next(snap);
 
                 this.appStorage.setAppStorageItem('players', JSON.stringify(this.currentPlayerList));
                 this.playerDataChangeEvent.next(new PlayerChangeInfo(this.currentPlayerList, 'info', 'Players loaded'));
             },
-            error: err => console.log('[players-svc] some error encountered', err),
+            error: err => {
+                this.loadingFlagService.setLoadingFlag(false, "players-list");
+                console.log('[players-svc] some error encountered', err);
+            },
             complete:
                 () => { console.log('[players-svc] complete') }
         }));
 
         const archiveDocRef = doc(this.firestore, 'ratings/archive');
         // const archivedRatings = this.db.doc('ratings/archive').get();
-        this.dataChangeSubscriptions.push(docData(archiveDocRef).subscribe(playerListDoc => {
+        this.dataChangeSubscriptions.push(runInInjectionContext(this.injector, () => docData(archiveDocRef)).subscribe(playerListDoc => {
             console.log('[players] archived ratings watcher notified');
 
             // if (!playerListDoc.exists) {
@@ -167,6 +165,7 @@ export class PlayersService implements OnDestroy {
         this.dataChangeSubscriptions.forEach(subscription => {
             subscription.unsubscribe();
         });
+        this.dataChangeSubscriptions = [];
     }
 
     getPlayers(includeArchive: boolean = false): Player[] {

@@ -5,6 +5,7 @@ import { collection, doc } from 'firebase/firestore';
 import { Observable, Subject, Subscription, catchError, combineLatest, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { MatchDateTitle } from '../match-date-title';
 import { CustomPrevGame } from 'src/app/shared/custom-prev-game.model';
+import { MatchService } from 'src/app/shared/match.service';
 import { LoadingFlagService } from 'src/app/utils/loading-flag.service';
 import { CreateGameRequest, createGameEventDataFromRequest, getEventNameForRequest } from './create-game-request.model';
 
@@ -24,6 +25,7 @@ export class MatchHistService {
 
   constructor(
     private firestore: Firestore,
+    private matchService: MatchService,
     private loadingFlagService: LoadingFlagService) {
 
   }
@@ -32,16 +34,15 @@ export class MatchHistService {
 
 
 
-  public readonly matches$ = docData(doc(this.firestore, 'matches/recent')).pipe(
-    map(recentMatchesDocContents => {
-      const castedItem = recentMatchesDocContents as { items: string[] };
+  // Reuses the single matches/recent listener managed by MatchService.
+  public readonly matches$ = this.matchService.getRecentMatchListAsync().pipe(
+    map(items => {
       // Individual string entries are obtained in strings in the YYYY-MM-DD format.
       // Map each entry to an object of the type MatchHistoryTitle (with the year, month, and day properties).
-      const matchHistoryTitles = castedItem.items.map((entry) => {
+      return items.map((entry) => {
         const [year, month, day] = entry.split('-');
         return { title: entry, year, month, day } as MatchDateTitle;
       });
-      return matchHistoryTitles;
     }),
     tap((_) => { this.loadingFlagService.setLoadingFlag(false, 'matches'); }),
     shareReplay(1),
