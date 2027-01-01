@@ -1,7 +1,7 @@
 {
   "name": "team-balancer",
   "version": "0.10.7",
-  "releaseDate": "2026-12-31",
+  "releaseDate": "2027-01-01",
   "scripts": {
     "ng": "ng",
     "start": "npm run icon && ng serve",
